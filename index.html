@@ -37,7 +37,7 @@ let selectedGirl='nyx';
 $('girl').addEventListener('change',e=>{selectedGirl=e.target.value;$('girlBio').textContent=GIRLS[selectedGirl].name+' — '+GIRLS[selectedGirl].bio;});
 
 const canvas=$('out'),ctx=canvas.getContext('2d'),W=360,H=640;
-let poseLandmarker=null,poseTrack=[],poseReady=false,trackingBusy=false;const POSE_FPS=12;
+let poseLandmarker=null,poseTrack=[],poseReady=false,trackingBusy=false,trackedDuration=0;const POSE_FPS=12;
 
 function status(s,p){$('status').textContent=s;if(p!=null)$('progress').style.width=p+'%'}
 $('file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;if(fileUrl)URL.revokeObjectURL(fileUrl);fileUrl=URL.createObjectURL(f);const v=$('source');v.src=fileUrl;v.classList.remove('hidden');$('sourceEmpty').classList.add('hidden');v.onloadedmetadata=()=>{$('sourceMeta').textContent=v.videoWidth+'×'+v.videoHeight+' · '+v.duration.toFixed(1)+' sec · '+(v.videoWidth>v.videoHeight?'LANDSCAPE':'PORTRAIT')+' INPUT → 9:16 OUTPUT';$('analyse').disabled=false;status('Source loaded. Ready to study the movement.',0)}});
@@ -78,7 +78,7 @@ async function loadPoseEngine(){
  status('Loading local pose-tracking engine…',8);
  const vision=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
  const files=await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
- poseLandmarker=await vision.PoseLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',delegate:'GPU'},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.35,minPosePresenceConfidence:.35,minTrackingConfidence:.35});
+ const options={baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.35,minPosePresenceConfidence:.35,minTrackingConfidence:.35};try{poseLandmarker=await vision.PoseLandmarker.createFromOptions(files,{...options,baseOptions:{...options.baseOptions,delegate:'GPU'}})}catch(gpuError){poseLandmarker=await vision.PoseLandmarker.createFromOptions(files,options)}
  poseReady=true;return poseLandmarker;
 }
 function seekVideo(v,time){return new Promise((resolve,reject)=>{const done=()=>{v.removeEventListener('seeked',done);v.removeEventListener('error',fail);resolve()};const fail=()=>{v.removeEventListener('seeked',done);v.removeEventListener('error',fail);reject(new Error('Could not decode source frame'))};v.addEventListener('seeked',done,{once:true});v.addEventListener('error',fail,{once:true});v.currentTime=Math.min(time,Math.max(0,v.duration-.03));if(Math.abs(v.currentTime-time)<.015)done()})}
@@ -88,7 +88,7 @@ async function trackSourceMovement(){
  trackingBusy=true;poseTrack=[];
  try{
  const tracker=await loadPoseEngine(),wasPlaying=!v.paused;v.pause();
- const duration=Math.min(v.duration,90),total=Math.max(2,Math.ceil(duration*POSE_FPS));
+ const duration=Math.min(v.duration,90),total=Math.max(2,Math.ceil(duration*POSE_FPS));trackedDuration=duration;
  for(let i=0;i<=total;i++){
  const time=Math.min(duration,i/POSE_FPS);await seekVideo(v,time);
  const result=tracker.detectForVideo(v,Math.round(time*1000));
@@ -133,7 +133,7 @@ const g=ctx.createRadialGradient(180,250,10,180,300,360);g.addColorStop(0,'#2223
 ctx.save();ctx.globalAlpha=.25;ctx.strokeStyle=pal[1];ctx.lineWidth=1;for(let y=0;y<800;y+=30){ctx.beginPath();ctx.moveTo(0,y+(t*20)%30);ctx.lineTo(W,y+(t*20)%30);ctx.stroke()}for(let x=0;x<W;x+=30){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}ctx.restore();
 for(let i=0;i<22;i++){const x=(i*79+t*35)%W,y=(i*137-t*25+900)%H;ctx.fillStyle=pal[i%3];ctx.globalAlpha=.35;ctx.fillRect(x,y,2,2)}ctx.globalAlpha=1;
 const scene=(p?.scenes||[])[Math.min((p?.scenes?.length||1)-1,Math.floor(t/(Number($('duration').value)/(p?.scenes?.length||5))))]||{beat:'THE SIGNAL',action:'',energy:7,move:0};const energy=(scene.energy||7)/10;let move=scene.move||0;
-const tracked=poseAt(t);if(tracked&&drawTrackedAvatar(tracked,girl,pal,t)){ctx.textAlign='center';ctx.fillStyle=pal[1];ctx.font='800 11px system-ui';ctx.fillText('C Y B E R N E T   /   '+girl.name,180,42);ctx.fillStyle='#fff';ctx.font='900 23px system-ui';wrapText((scene.beat||p?.concept||'AFTERDARK').toUpperCase(),180,555,310,27,2);ctx.fillStyle=pal[0];ctx.fillRect(38,600,284,3);ctx.fillStyle='#aab0c8';ctx.font='11px system-ui';ctx.fillText('MOTION MIRRORED // 9:16',180,625);return;}let x=180+Math.sin(t*1.7)*34,y=330+Math.sin(t*3)*10,tilt=Math.sin(t*2)*.12,scale=1+.04*Math.sin(t*4);
+const tracked=poseAt(t*Math.min(1,trackedDuration/Number($('duration').value)));if(tracked&&drawTrackedAvatar(tracked,girl,pal,t)){ctx.textAlign='center';ctx.fillStyle=pal[1];ctx.font='800 11px system-ui';ctx.fillText('C Y B E R N E T   /   '+girl.name,180,42);ctx.fillStyle='#fff';ctx.font='900 23px system-ui';wrapText((scene.beat||p?.concept||'AFTERDARK').toUpperCase(),180,555,310,27,2);ctx.fillStyle=pal[0];ctx.fillRect(38,600,284,3);ctx.fillStyle='#aab0c8';ctx.font='11px system-ui';ctx.fillText('MOTION MIRRORED // 9:16',180,625);return;}let x=180+Math.sin(t*1.7)*34,y=330+Math.sin(t*3)*10,tilt=Math.sin(t*2)*.12,scale=1+.04*Math.sin(t*4);
 if(move===1){x+=Math.sin(t*9)*22;tilt+=Math.sin(t*12)*.25;scale=1+.12*pulse}
 if(move===2){y-=Math.abs(Math.sin(t*5))*65;scale=1+.18*pulse}
 if(move===3){x+=Math.sin(t*12)*55;y+=Math.cos(t*10)*24;tilt+=Math.sin(t*8)*.5}
