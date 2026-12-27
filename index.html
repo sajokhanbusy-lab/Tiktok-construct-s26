@@ -50,8 +50,9 @@ $('file').addEventListener('change',e=>{
  $('analyse').disabled=true;$('render').disabled=true;$('sourceMeta').textContent='Reading '+f.name+' · '+(f.size/1024/1024).toFixed(1)+' MB…';
  status('Video selected. Opening and checking the file…',2);
  let settled=false;const finish=()=>{
-  if(settled)return;settled=true;clearTimeout(loadTimer);
+  if(settled)return;
   if(!Number.isFinite(v.duration)||v.duration<=0||!v.videoWidth||!v.videoHeight){fail('The browser could not read this video’s duration or dimensions. Try exporting it as MP4 (H.264).');return;}
+  settled=true;clearTimeout(loadTimer);
   $('sourceMeta').textContent=v.videoWidth+'×'+v.videoHeight+' · '+v.duration.toFixed(1)+' sec · '+(v.videoWidth>v.videoHeight?'LANDSCAPE':'PORTRAIT')+' INPUT → 9:16 OUTPUT';
   $('analyse').disabled=false;status('Source video ready. Tap ANALYSE & REINVENT.',4);
  };
