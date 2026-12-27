@@ -40,7 +40,26 @@ const canvas=$('out'),ctx=canvas.getContext('2d'),W=360,H=640;
 let poseLandmarker=null,poseTrack=[],poseReady=false,trackingBusy=false,trackedDuration=0;const POSE_FPS=12;
 
 function status(s,p){$('status').textContent=s;if(p!=null)$('progress').style.width=p+'%'}
-$('file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;if(fileUrl)URL.revokeObjectURL(fileUrl);fileUrl=URL.createObjectURL(f);const v=$('source');v.src=fileUrl;v.classList.remove('hidden');$('sourceEmpty').classList.add('hidden');v.onloadedmetadata=()=>{$('sourceMeta').textContent=v.videoWidth+'×'+v.videoHeight+' · '+v.duration.toFixed(1)+' sec · '+(v.videoWidth>v.videoHeight?'LANDSCAPE':'PORTRAIT')+' INPUT → 9:16 OUTPUT';$('analyse').disabled=false;status('Source loaded. Ready to study the movement.',0)}});
+function resetSourceState(message){$('analyse').disabled=true;$('render').disabled=true;$('sourceMeta').textContent=message;$('sourceEmpty').classList.remove('hidden');$('source').classList.add('hidden');$('trackStatus').textContent='MOTION TRACKING · NOT YET ANALYSED';poseTrack=[];plan=null;showPlan({concept:'Waiting for source video',hook:'Upload a supported video to begin.',visual_upgrade:'',source_orientation:'—',action_analysis:[],moves:[]});}
+$('file').addEventListener('change',e=>{
+ const f=e.target.files&&e.target.files[0];if(!f){resetSourceState('No video selected');status('Waiting for source video.',0);return;}
+ if(!f.type.startsWith('video/')){resetSourceState('That file is not recognised as a video.');status('Choose an MP4, WebM or browser-supported video file.',0);return;}
+ if(fileUrl)URL.revokeObjectURL(fileUrl);
+ fileUrl=URL.createObjectURL(f);const v=$('source');
+ v.pause();v.removeAttribute('src');v.load();v.preload='auto';v.src=fileUrl;v.classList.remove('hidden');$('sourceEmpty').classList.add('hidden');
+ $('analyse').disabled=true;$('render').disabled=true;$('sourceMeta').textContent='Reading '+f.name+' · '+(f.size/1024/1024).toFixed(1)+' MB…';
+ status('Video selected. Opening and checking the file…',2);
+ let settled=false;const finish=()=>{
+  if(settled)return;settled=true;clearTimeout(loadTimer);
+  if(!Number.isFinite(v.duration)||v.duration<=0||!v.videoWidth||!v.videoHeight){fail('The browser could not read this video’s duration or dimensions. Try exporting it as MP4 (H.264).');return;}
+  $('sourceMeta').textContent=v.videoWidth+'×'+v.videoHeight+' · '+v.duration.toFixed(1)+' sec · '+(v.videoWidth>v.videoHeight?'LANDSCAPE':'PORTRAIT')+' INPUT → 9:16 OUTPUT';
+  $('analyse').disabled=false;status('Source video ready. Tap ANALYSE & REINVENT.',4);
+ };
+ const fail=msg=>{if(settled)return;settled=true;clearTimeout(loadTimer);$('analyse').disabled=true;$('sourceMeta').textContent=msg;status(msg,0);};
+ const loadTimer=setTimeout(()=>fail('Video loading timed out. Try a smaller MP4 (H.264) file, then select it again.'),20000);
+ v.addEventListener('loadedmetadata',finish,{once:true});v.addEventListener('loadeddata',finish,{once:true});v.addEventListener('error',()=>fail('Video decode failed. This format may not be supported by your browser; try MP4 (H.264).'),{once:true});
+ v.load();
+});
 function frameAt(video,t){return new Promise((resolve,reject)=>{const done=()=>{try{const c=document.createElement('canvas');c.width=384;c.height=384;const x=c.getContext('2d'),scale=Math.min(384/video.videoWidth,384/video.videoHeight),w=video.videoWidth*scale,h=video.videoHeight*scale;x.fillStyle='#080911';x.fillRect(0,0,384,384);x.drawImage(video,(384-w)/2,(384-h)/2,w,h);resolve(c.toDataURL('image/jpeg',.72).split(',')[1])}catch(e){reject(e)}};video.currentTime=Math.min(t,Math.max(0,video.duration-.15));video.onseeked=done;video.onerror=reject})}
 async function getPlan(){
 const v=$('source'),gkey=$('gkey').value.trim(),orkey=$('orkey').value.trim();
