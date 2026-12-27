@@ -14,6 +14,7 @@
 <div class="previewrow"><div><div class="preview"><video id="source" controls playsinline class="hidden"></video><span id="sourceEmpty" class="hint">SOURCE PREVIEW</span></div><div class="metric" id="sourceMeta">No video loaded</div></div><div><div class="preview"><canvas id="out" width="360" height="640"></canvas></div><div class="metric">VERTICAL REMAKE · 9:16</div></div></div>
 <div class="field"><label>Gemini API key (video understanding)</label><input id="gkey" type="password" placeholder="Paste your Gemini API key"><small class="hint">Optional if using OpenRouter. Key stays in this page session.</small></div>
 <div class="field"><label>OpenRouter API key (fallback provider)</label><input id="orkey" type="password" placeholder="Paste your OpenRouter API key"><small class="hint">Used automatically if Gemini fails, or as the main provider if Gemini is blank. <a href="https://openrouter.ai/keys" target="_blank" rel="noopener" style="color:var(--cyan)">Get an OpenRouter key ↗</a></small></div>
+<div class="field"><label>Cybernet character roster · female avatars</label><select id="girl"><option value="nyx">NYX · pixie-cut glitch hacker</option><option value="kira">KIRA · sharp bob / playful menace</option><option value="vex">VEX · messy shoulder-length rebel</option><option value="lumi">LUMI · soft shag / dream hacker</option></select><small class="hint" id="girlBio">NYX — quiet confidence, razor-sharp timing, devastating little smirk.</small></div>
 <div class="field"><label>Creative intensity</label><select id="intensity"><option value="cinematic">Cinematic + magnetic</option><option value="chaotic">Unhinged / chaotic</option><option value="glam">Flirtatious / glam cyber-pop</option><option value="surreal">Surreal / impossible physics</option></select></div>
 <div class="row"><button id="analyse" disabled>ANALYSE & REINVENT ↗</button><button id="demo" class="secondary">PREVIEW ENGINE</button></div>
 <div class="status" id="status">Waiting for source video.</div><div class="bar"><i id="progress"></i></div>
@@ -26,6 +27,15 @@
 </section></div></main>
 <script>
 const $=id=>document.getElementById(id);let fileUrl=null,plan=null,raf=0,recorded=null,recorder=null,rendering=false;
+const GIRLS={
+ nyx:{name:'NYX',palette:['#ff3da8','#51f4ed','#c5ff55'],hair:'pixie',bio:'Quiet confidence, razor-sharp timing, devastating little smirk.'},
+ kira:{name:'KIRA',palette:['#a78bfa','#51f4ed','#ffcf70'],hair:'bob',bio:'Playful menace, immaculate timing, never impressed.'},
+ vex:{name:'VEX',palette:['#ff654f','#c5ff55','#51f4ed'],hair:'shag',bio:'Chaotic rebel energy, magnetic eye contact, zero obedience.'},
+ lumi:{name:'LUMI',palette:['#51f4ed','#ff9bd6','#c5ff55'],hair:'soft',bio:'Dreamy hacker mischief, sweet smile, unpredictable moves.'}
+};
+let selectedGirl='nyx';
+$('girl').addEventListener('change',e=>{selectedGirl=e.target.value;$('girlBio').textContent=GIRLS[selectedGirl].name+' — '+GIRLS[selectedGirl].bio;});
+
 const canvas=$('out'),ctx=canvas.getContext('2d'),W=360,H=640;
 function status(s,p){$('status').textContent=s;if(p!=null)$('progress').style.width=p+'%'}
 $('file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;if(fileUrl)URL.revokeObjectURL(fileUrl);fileUrl=URL.createObjectURL(f);const v=$('source');v.src=fileUrl;v.classList.remove('hidden');$('sourceEmpty').classList.add('hidden');v.onloadedmetadata=()=>{$('sourceMeta').textContent=v.videoWidth+'×'+v.videoHeight+' · '+v.duration.toFixed(1)+' sec · '+(v.videoWidth>v.videoHeight?'LANDSCAPE':'PORTRAIT')+' INPUT → 9:16 OUTPUT';$('analyse').disabled=false;status('Source loaded. Ready to study the movement.',0)}});
@@ -63,7 +73,7 @@ throw last||Error('No AI provider available. Add a valid Gemini or OpenRouter ke
 function showPlan(p){$('analysis').innerHTML='<b style="color:var(--ink)">'+esc(p.concept)+'</b><p>'+esc(p.hook)+'</p><p class="hint">'+esc(p.visual_upgrade)+'</p><p class="hint"><b>What it noticed:</b><br>'+((p.action_analysis||[]).map(esc).join('<br>'))+'</p><p class="hint">Input: '+esc(p.source_orientation||'orientation analysed')+' · Output: 9:16 vertical</p>';$('moves').innerHTML=(p.moves||[]).slice(0,3).map((m,i)=>'<div class="move"><b>MOVE 0'+(i+1)+' · '+esc(m.name)+'</b><small>'+esc(m.action)+' — '+esc(m.visual_payoff)+'</small></div>').join('');}
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 $('analyse').onclick=async()=>{try{$('analyse').disabled=true;plan=await getPlan();showPlan(plan);$('render').disabled=false;status('Director locked the concept. Three signature moves created.',100)}catch(e){status('Analysis failed: '+e.message,0)}finally{$('analyse').disabled=false}};
-function draw(t,p){const pal=p?.character?.palette||['#ff3da8','#51f4ed','#c5ff55'];const pulse=(Math.sin(t*5)+1)/2;ctx.fillStyle='#080911';ctx.fillRect(0,0,W,H);
+function draw(t,p){const girl=GIRLS[selectedGirl]||GIRLS.nyx;const pal=girl.palette;const pulse=(Math.sin(t*5)+1)/2;ctx.fillStyle='#080911';ctx.fillRect(0,0,W,H);
 const g=ctx.createRadialGradient(180,250,10,180,300,360);g.addColorStop(0,'#222346');g.addColorStop(1,'#080911');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
 ctx.save();ctx.globalAlpha=.25;ctx.strokeStyle=pal[1];ctx.lineWidth=1;for(let y=0;y<800;y+=30){ctx.beginPath();ctx.moveTo(0,y+(t*20)%30);ctx.lineTo(W,y+(t*20)%30);ctx.stroke()}for(let x=0;x<W;x+=30){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}ctx.restore();
 for(let i=0;i<22;i++){const x=(i*79+t*35)%W,y=(i*137-t*25+900)%H;ctx.fillStyle=pal[i%3];ctx.globalAlpha=.35;ctx.fillRect(x,y,2,2)}ctx.globalAlpha=1;
@@ -73,14 +83,41 @@ if(move===1){x+=Math.sin(t*9)*22;tilt+=Math.sin(t*12)*.25;scale=1+.12*pulse}
 if(move===2){y-=Math.abs(Math.sin(t*5))*65;scale=1+.18*pulse}
 if(move===3){x+=Math.sin(t*12)*55;y+=Math.cos(t*10)*24;tilt+=Math.sin(t*8)*.5}
 ctx.save();ctx.translate(x,y);ctx.rotate(tilt);ctx.scale(scale,scale);
-ctx.shadowBlur=28;ctx.shadowColor=pal[0];ctx.fillStyle=pal[0];ctx.beginPath();ctx.ellipse(0,0,59,86,0,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
-ctx.fillStyle='#17152c';ctx.beginPath();ctx.ellipse(0,2,48,73,0,0,Math.PI*2);ctx.fill();
-ctx.fillStyle=pal[1];ctx.beginPath();ctx.ellipse(-19,-10,8,13,0,0,Math.PI*2);ctx.ellipse(19,-10,8,13,0,0,Math.PI*2);ctx.fill();
-ctx.fillStyle='#080911';ctx.beginPath();ctx.ellipse(-19,-10,3,7,0,0,Math.PI*2);ctx.ellipse(19,-10,3,7,0,0,Math.PI*2);ctx.fill();
-ctx.strokeStyle=pal[2];ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,16,17,.15,Math.PI-.15);ctx.stroke();
-ctx.strokeStyle=pal[1];ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-48,-35);ctx.lineTo(-83,-72+Math.sin(t*7)*15);ctx.moveTo(48,-35);ctx.lineTo(83,-70+Math.cos(t*6)*15);ctx.stroke();
+ctx.shadowBlur=30;ctx.shadowColor=pal[0];
+// cropped jacket and shoulders
+ctx.fillStyle='#17182d';ctx.beginPath();ctx.moveTo(-55,62);ctx.quadraticCurveTo(-48,35,-28,34);ctx.lineTo(28,34);ctx.quadraticCurveTo(50,38,57,66);ctx.lineTo(67,116);ctx.lineTo(-67,116);ctx.closePath();ctx.fill();
+ctx.strokeStyle=pal[0];ctx.lineWidth=3;ctx.stroke();
+ctx.fillStyle=pal[1];ctx.fillRect(-7,42,14,48);
+ctx.fillStyle='#e8c4d8';ctx.beginPath();ctx.roundRect(-11,23,22,26,7);ctx.fill();
+// face
+ctx.shadowBlur=0;ctx.fillStyle='#f2c9d1';ctx.beginPath();ctx.ellipse(0,-12,43,53,0,0,Math.PI*2);ctx.fill();
+// ears and cyber ear pieces
+ctx.fillStyle='#dca8bb';ctx.beginPath();ctx.ellipse(-44,-10,8,13,0,0,Math.PI*2);ctx.ellipse(44,-10,8,13,0,0,Math.PI*2);ctx.fill();
+ctx.fillStyle=pal[1];ctx.fillRect(-49,-18,7,16);ctx.fillRect(42,-18,7,16);
+// eyes, eyeliner and brows
+ctx.strokeStyle='#25172e';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-29,-23);ctx.lineTo(-12,-26);ctx.moveTo(12,-26);ctx.lineTo(29,-23);ctx.stroke();
+ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(-20,-10,8,5,0,0,Math.PI*2);ctx.ellipse(20,-10,8,5,0,0,Math.PI*2);ctx.fill();
+ctx.fillStyle='#30203e';ctx.beginPath();ctx.arc(-19,-10,3.5,0,Math.PI*2);ctx.arc(19,-10,3.5,0,Math.PI*2);ctx.fill();
+ctx.strokeStyle='#9a476c';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-8,16);ctx.quadraticCurveTo(0,22,10,14);ctx.stroke();
+// signature hair silhouettes
+ctx.fillStyle='#171329';ctx.strokeStyle=pal[0];ctx.lineWidth=3;
+if(girl.hair==='pixie'){
+ ctx.beginPath();ctx.moveTo(-42,-24);ctx.quadraticCurveTo(-55,-67,-13,-72);ctx.quadraticCurveTo(8,-91,28,-62);ctx.quadraticCurveTo(55,-49,39,-18);ctx.lineTo(28,-35);ctx.lineTo(8,-29);ctx.lineTo(-8,-42);ctx.lineTo(-25,-29);ctx.closePath();ctx.fill();ctx.stroke();
+ ctx.beginPath();ctx.moveTo(-34,-39);ctx.lineTo(-52,-58);ctx.moveTo(23,-51);ctx.lineTo(48,-66);ctx.stroke();
+}else if(girl.hair==='bob'){
+ ctx.beginPath();ctx.moveTo(-43,-22);ctx.quadraticCurveTo(-57,-82,0,-78);ctx.quadraticCurveTo(57,-82,44,-20);ctx.lineTo(39,28);ctx.lineTo(25,38);ctx.lineTo(26,-25);ctx.lineTo(0,-37);ctx.lineTo(-25,-24);ctx.lineTo(-28,38);ctx.lineTo(-43,24);ctx.closePath();ctx.fill();ctx.stroke();
+}else if(girl.hair==='shag'){
+ ctx.beginPath();ctx.moveTo(-43,-22);ctx.quadraticCurveTo(-58,-84,-8,-78);ctx.quadraticCurveTo(28,-91,44,-51);ctx.lineTo(55,8);ctx.lineTo(38,1);ctx.lineTo(48,47);ctx.lineTo(23,30);ctx.lineTo(13,-29);ctx.lineTo(-8,-38);ctx.lineTo(-29,-23);ctx.lineTo(-38,43);ctx.lineTo(-55,17);ctx.closePath();ctx.fill();ctx.stroke();
+}else{
+ ctx.beginPath();ctx.moveTo(-43,-22);ctx.quadraticCurveTo(-58,-81,-10,-77);ctx.quadraticCurveTo(35,-92,45,-48);ctx.lineTo(42,20);ctx.quadraticCurveTo(26,2,30,-34);ctx.quadraticCurveTo(0,-14,-26,-34);ctx.lineTo(-32,25);ctx.quadraticCurveTo(-53,8,-43,-22);ctx.fill();ctx.stroke();
+ ctx.beginPath();ctx.moveTo(-36,-52);ctx.quadraticCurveTo(-4,-28,26,-58);ctx.stroke();
+}
+ctx.shadowBlur=0;
+// neon hair clips and jacket hardware
+ctx.fillStyle=pal[1];ctx.fillRect(-31,-48,13,4);ctx.fillRect(25,42,12,4);
+ctx.strokeStyle=pal[2];ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,78,18,0,Math.PI);ctx.stroke();
 ctx.restore();
-ctx.textAlign='center';ctx.fillStyle=pal[1];ctx.font='800 11px system-ui';ctx.fillText('C Y B E R N E T   /   S 2 6',180,42);
+ctx.textAlign='center';ctx.fillStyle=pal[1];ctx.font='800 11px system-ui';ctx.fillText('C Y B E R N E T   /   '+girl.name,180,42);
 ctx.fillStyle='#fff';ctx.font='900 23px system-ui';wrapText((scene.beat||p?.concept||'AFTERDARK').toUpperCase(),180,510,310,27,2);
 ctx.fillStyle=pal[0];ctx.fillRect(38,565,284,3);ctx.fillStyle='#aab0c8';ctx.font='11px system-ui';ctx.fillText('ORIGINAL REMIX // 9:16',180,590);
 if(move){ctx.globalAlpha=.2+.25*pulse;ctx.strokeStyle=pal[2];ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,110+pulse*55,t*2,t*2+Math.PI*1.5);ctx.stroke();ctx.globalAlpha=1}
@@ -88,6 +125,6 @@ if(move){ctx.globalAlpha=.2+.25*pulse;ctx.strokeStyle=pal[2];ctx.lineWidth=3;ctx
 function wrapText(text,x,y,max,lineH,maxLines){const words=String(text).split(' ');let line='',n=0;for(const w of words){const test=line+w+' ';if(ctx.measureText(test).width>max&&line){ctx.fillText(line.trim(),x,y+n*lineH);line=w+' ';n++;if(n>=maxLines-1)break}else line=test}ctx.fillText((line+words.slice(words.indexOf(line.trim().split(' ').pop())+1).join(' ')).trim().slice(0,42),x,y+n*lineH)}
 let previewStart=performance.now();function previewLoop(now){draw((now-previewStart)/1000,plan);raf=requestAnimationFrame(previewLoop)}previewLoop(previewStart);
 $('demo').onclick=()=>{plan={concept:'AFTERDARK: THE SIGNAL',hook:'A character hijacks the frame.',visual_upgrade:'A high-impact cybernetic performance with impossible motion.',source_orientation:'demo',character:{palette:['#ff3da8','#51f4ed','#c5ff55']},scenes:[{beat:'EYES ON ME',energy:8,move:1},{beat:'BREAK THE FRAME',energy:9,move:2},{beat:'NOT YOUR REALITY',energy:10,move:3},{beat:'STAY A LITTLE',energy:7,move:1}],moves:[{name:'GLITCH WINK',action:'A sharp wink and glitch pulse',visual_payoff:'The screen fractures'},{name:'REALITY DROP',action:'A gravity-defying snap',visual_payoff:'The world folds inward'},{name:'CHAOS ENTRANCE',action:'A kinetic teleport entrance',visual_payoff:'A neon shockwave'}]};showPlan(plan);$('render').disabled=false;status('Demo concept loaded. Generate to test the renderer.',100)};
-$('render').onclick=async()=>{if(!plan)return;try{rendering=true;$('render').disabled=true;$('download').disabled=true;status('Rendering vertical animation…',5);const stream=canvas.captureStream(30);const mime=MediaRecorder.isTypeSupported('video/mp4;codecs=avc1')?'video/mp4;codecs=avc1':(MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm');recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:6500000});const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{recorded=new Blob(chunks,{type:mime});const a=document.createElement('a');a.href=URL.createObjectURL(recorded);a.download='tiktok-construct-s26-remake.'+(mime.includes('mp4')?'mp4':'webm');$('download').disabled=false;status('Remake rendered. Ready to save.',100);rendering=false};recorder.start(250);const dur=Number($('duration').value),start=performance.now();function tick(now){const elapsed=(now-start)/1000;draw(elapsed,plan);status('Rendering '+elapsed.toFixed(1)+' / '+dur+' seconds…',Math.min(98,5+elapsed/dur*93));if(elapsed<dur)requestAnimationFrame(tick);else recorder.stop()}requestAnimationFrame(tick)}catch(e){status('Render error: '+e.message,0);rendering=false;$('render').disabled=false}};
+$('render').onclick=async()=>{if(!plan)return;try{rendering=true;$('render').disabled=true;$('download').disabled=true;status('Rendering vertical animation…',5);const stream=canvas.captureStream(30);const mime=MediaRecorder.isTypeSupported('video/mp4;codecs=avc1')?'video/mp4;codecs=avc1':(MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm');recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:6500000});const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{recorded=new Blob(chunks,{type:mime});const a=document.createElement('a');a.href=URL.createObjectURL(recorded);a.download='cybernet-'+selectedGirl+'-remix.'+(mime.includes('mp4')?'mp4':'webm');$('download').disabled=false;status('Remake rendered. Ready to save.',100);rendering=false};recorder.start(250);const dur=Number($('duration').value),start=performance.now();function tick(now){const elapsed=(now-start)/1000;draw(elapsed,plan);status('Rendering '+elapsed.toFixed(1)+' / '+dur+' seconds…',Math.min(98,5+elapsed/dur*93));if(elapsed<dur)requestAnimationFrame(tick);else recorder.stop()}requestAnimationFrame(tick)}catch(e){status('Render error: '+e.message,0);rendering=false;$('render').disabled=false}};
 $('download').onclick=()=>{if(!recorded)return;const a=document.createElement('a');a.href=URL.createObjectURL(recorded);a.download='tiktok-construct-s26-remake.'+(recorded.type.includes('mp4')?'mp4':'webm');a.click()};
 </script></body></html>
